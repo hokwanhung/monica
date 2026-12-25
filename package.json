@@ -61,7 +61,7 @@
       "prettier --write --ignore-unknown"
     ],
     "**/*.php": [
-      "php vendor/bin/pint"
+      "node scripts/run-pint.mjs"
     ]
   },
   "packageManager": "yarn@4.6.0"
