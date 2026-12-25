@@ -86,7 +86,7 @@ We’ve also had a lot of positive reviews from people with Asperger syndrome, A
 
 - Monica is not a social network and **it never will be**. It’s not meant to be social. It’s designed to be the opposite: it’s for your eyes only.
 - Monica is not a smart assistant. It won’t guess what you want to do. It’s actually pretty dumb: it will only send you emails for the things you asked to be reminded of.
-- Monica does not have built-in AI with integrations like ChatGPT.
+- This fork adds an administrator AI assistant. Account administrators can open a chat, review proposed changes, and confirm before Monica writes anything.
 - Monica is not a tool that will scan your data and do nasty things with it. It’s your data, your server, do whatever you want with it. You’re in control of your data.
 
 ## Contribute
