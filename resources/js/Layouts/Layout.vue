@@ -1,13 +1,15 @@
 <script setup>
-import { ref, onMounted } from 'vue';
-import { Link, Head, router } from '@inertiajs/vue3';
+import { computed, ref, onMounted } from 'vue';
+import { Link, Head, router, usePage } from '@inertiajs/vue3';
 import Toaster from '@/Shared/Toaster.vue';
+import AdminAiChatPopup from '@/Shared/AdminAiChatPopup.vue';
 import FooterLayout from '@/Layouts/FooterLayout.vue';
 import ChevronIcon from '@/Shared/Icons/ChevronIcon.vue';
 import DarkModeIcon from '@/Shared/Icons/DarkModeIcon.vue';
 import LayoutNav from '@/Layouts/LayoutNav.vue';
-import { Settings, LogOut, ScanSearch } from 'lucide-vue-next';
+import { Settings, LogOut, ScanSearch, Sparkles } from 'lucide-vue-next';
 import { isDark, flash } from '@/methods.js';
+import emitter from 'tiny-emitter/instance';
 
 const props = defineProps({
   title: String,
@@ -16,6 +18,13 @@ const props = defineProps({
 });
 
 const checked = ref(isDark());
+const page = usePage();
+const showAiAssistant = computed(() => page.props.auth?.user?.is_account_administrator);
+const aiConfigured = computed(() => page.props.aiAssistant?.configured === true);
+const currentVaultId = computed(() => props.layoutData?.vault?.id ?? null);
+const toggleAiAssistant = () => {
+  emitter.emit('monica-ai-toggle');
+};
 
 onMounted(() => {
   if (localStorage.success) {
@@ -85,6 +94,15 @@ const toggleStyle = () => {
               <DarkModeIcon :checked="checked" />
             </label>
           </div>
+          <button
+            v-if="showAiAssistant"
+            type="button"
+            class="relative flex items-center gap-1"
+            @click="toggleAiAssistant">
+            <Sparkles
+              class="h-4 w-4 cursor-pointer text-gray-600 hover:text-gray-900 dark:text-gray-600 dark:hover:text-gray-100" />
+            <span class="text-sm dark:text-sky-400">{{ $t('AI') }}</span>
+          </button>
           <Link :href="layoutData.url.settings" class="relative flex items-center gap-1">
             <Settings
               class="h-4 w-4 cursor-pointer text-gray-600 hover:text-gray-900 dark:text-gray-600 dark:hover:text-gray-100" />
@@ -132,6 +150,14 @@ const toggleStyle = () => {
           </div>
 
           <div class="flex items-center">
+            <button
+              v-if="showAiAssistant"
+              type="button"
+              class="border border-gray-200 rounded-lg bg-white px-2 py-1 mr-2 dark:border-gray-700 dark:bg-gray-900"
+              @click="toggleAiAssistant">
+              <Sparkles class="h-4 w-4" />
+            </button>
+
             <!-- settings -->
             <Link :href="layoutData.url.settings" class="border border-gray-200 rounded-lg bg-white px-2 py-1 mr-2">
               <svg
@@ -288,4 +314,5 @@ const toggleStyle = () => {
   </div>
 
   <Toaster />
+  <AdminAiChatPopup v-if="showAiAssistant" :vault-id="currentVaultId" :configured="aiConfigured" />
 </template>

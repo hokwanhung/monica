@@ -28,6 +28,7 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
+            'aiAssistant' => fn () => $this->aiAssistant($request),
             'help_links' => fn () => config('monica.help_links'),
             'help_url' => fn () => config('monica.help_center_url'),
             'footer' => fn () => $this->footer(),
@@ -50,6 +51,21 @@ class HandleInertiaRequests extends Middleware
                 'sendDefaultPii' => config('sentry.send_default_pii'),
                 'tracesSampleRate' => config('sentry.traces_sample_rate'),
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function aiAssistant(Request $request): ?array
+    {
+        $user = $request->user();
+        if (! $user || ! $user->is_account_administrator) {
+            return null;
+        }
+
+        return [
+            'configured' => filled(config('services.gemini.api_key')),
         ];
     }
 

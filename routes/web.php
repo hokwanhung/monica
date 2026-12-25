@@ -45,6 +45,7 @@ use App\Domains\Contact\ManageReminders\Web\Controllers\ContactModuleReminderCon
 use App\Domains\Contact\ManageTasks\Web\Controllers\ContactModuleTaskController;
 use App\Domains\Settings\CancelAccount\Web\Controllers\CancelAccountController;
 use App\Domains\Settings\ManageAddressTypes\Web\Controllers\PersonalizeAddressTypeController;
+use App\Domains\Settings\ManageAiAssistant\Web\Controllers\AiAssistantController;
 use App\Domains\Settings\ManageCallReasons\Web\Controllers\PersonalizeCallReasonsController;
 use App\Domains\Settings\ManageCallReasons\Web\Controllers\PersonalizeCallReasonTypesController;
 use App\Domains\Settings\ManageContactInformationTypes\Web\Controllers\PersonalizeContatInformationTypesController;
@@ -578,6 +579,13 @@ Route::middleware([
 
         // only for administrators
         Route::middleware('can:administrator')->group(function () {
+            Route::prefix('ai')->name('ai.')->group(function () {
+                Route::get('', [AiAssistantController::class, 'history'])->name('history');
+                Route::post('chat', [AiAssistantController::class, 'chat'])->name('chat');
+                Route::post('confirm', [AiAssistantController::class, 'confirm'])->name('confirm');
+                Route::post('cancel', [AiAssistantController::class, 'cancel'])->name('cancel');
+            });
+
             // users
             Route::prefix('users')->name('user.')->group(function () {
                 Route::get('', [UserController::class, 'index'])->name('index');

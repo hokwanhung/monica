@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Domains\Contact\ManageDocuments\Events\FileDeleted;
 use App\Domains\Contact\ManageDocuments\Listeners\DeleteFileInStorage;
+use App\Domains\Settings\ManageAiAssistant\Gemini\GeminiClient;
+use App\Domains\Settings\ManageAiAssistant\Gemini\GeminiClientInterface;
 use App\Helpers\CollectionHelper;
 use App\Http\Controllers\Profile\WebauthnDestroyResponse;
 use App\Http\Controllers\Profile\WebauthnUpdateResponse;
@@ -54,6 +56,8 @@ class AppServiceProvider extends ServiceProvider
         if (App::environment('testing') && class_exists(TestResponseMacros::class)) {
             TestResponse::mixin(new TestResponseMacros);
         }
+
+        $this->app->bind(GeminiClientInterface::class, GeminiClient::class);
 
         if (! Str::hasMacro('markdownExternalLink')) {
             Str::macro('markdownExternalLink', function (string $string, string $class = 'underline', bool $openInNewWindow = true): string {
