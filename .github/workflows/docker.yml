@@ -104,7 +104,7 @@ jobs:
         if: github.event_name != 'pull_request'
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          organization: ${{ github.repository_owner }}
+          user: ${{ github.repository_owner }}
           container: ${{ env.package-name }}
           keep-younger-than: 15
           prune-untagged: true
