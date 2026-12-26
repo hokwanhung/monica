@@ -56,6 +56,11 @@ return [
     'header_settings_link' => 'Settings',
     'header_logout_link' => 'Logout',
     'header_changelog_link' => 'Product changes',
+    'ai_assistant' => 'AI assistant',
+    'ai_assistant_placeholder' => 'Write a paragraph or a question',
+    'ai_assistant_send' => 'Send',
+    'ai_assistant_not_configured' => 'The assistant is not configured.',
+    'ai_assistant_confirm_title' => 'Please confirm these changes',
 
     'main_nav_cta' => 'Add people',
     'main_nav_dashboard' => 'Dashboard',

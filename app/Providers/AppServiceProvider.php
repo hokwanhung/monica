@@ -121,6 +121,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register()
     {
+        $this->app->bind(
+            \App\Services\AiAssistant\Gemini\GeminiClientInterface::class,
+            \App\Services\AiAssistant\Gemini\GeminiClient::class
+        );
+
         Passport::ignoreMigrations();
         Cashier::ignoreMigrations();
         Cashier::formatCurrencyUsing(function ($amount, $currency) {

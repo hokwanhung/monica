@@ -301,6 +301,13 @@ Route::middleware(['auth', 'verified', 'mfa'])->group(function () {
         Route::get('/settings/api', 'SettingsController@api')->name('api');
         Route::get('/settings/dav', 'SettingsController@dav')->name('dav');
 
+        Route::name('ai.')->group(function () {
+            Route::get('/settings/ai', 'Settings\\AiAssistantController@history')->name('history');
+            Route::post('/settings/ai/chat', 'Settings\\AiAssistantController@chat')->name('chat');
+            Route::post('/settings/ai/confirm', 'Settings\\AiAssistantController@confirm')->name('confirm');
+            Route::post('/settings/ai/cancel', 'Settings\\AiAssistantController@cancel')->name('cancel');
+        });
+
         Route::post('/settings/updateDefaultProfileView', 'SettingsController@updateDefaultProfileView');
 
         // Security

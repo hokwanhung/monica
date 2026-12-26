@@ -51,6 +51,7 @@
 
     @if (Route::currentRouteName() != 'settings.subscriptions.confirm')
       @include('partials.footer')
+      @include('partials.ai-assistant')
     @endif
 
     {{-- THE JS FILE OF THE APP --}}
