@@ -50,7 +50,11 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Stamp version files
-        run: scripts/docker/build.sh --skip-build "${GITHUB_SHA}"
+        run: |
+          mkdir -p config
+          echo "4.1.2" > config/.version
+          echo "${GITHUB_SHA}" > config/.commit
+          echo "${GITHUB_SHA:0:7}" > config/.release
 
       - name: Build and push amd64 image
         id: build
