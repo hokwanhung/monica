@@ -18,7 +18,7 @@
 
 Monica is a great open source personal relationship management system.
 
-This fork stays on Monica 4 until Monica 5 or Monica 6 has a stable release. The `4.x` branch is the default. Account administrators get a Gemini chat assistant. Set `GEMINI_API_KEY` on the server. The assistant asks for confirmation before it writes.
+This fork stays on Monica 4 until Monica 5 or Monica 6 has a stable release. The `4.x` branch is the default. Account administrators get a Gemini chat assistant. Enter the Gemini API key in Settings, in a masked field. The assistant asks for confirmation before it writes.
 
 - [Introduction](#introduction)
   - [Purpose](#purpose)
