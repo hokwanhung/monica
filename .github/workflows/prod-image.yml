@@ -1,0 +1,91 @@
+name: Production image
+
+on:
+  push:
+    branches:
+      - 4.x
+    paths:
+      - "app/**"
+      - "bootstrap/**"
+      - "config/**"
+      - "database/**"
+      - "resources/**"
+      - "routes/**"
+      - "scripts/docker/**"
+      - "composer.json"
+      - "composer.lock"
+      - "package.json"
+      - "yarn.lock"
+      - ".github/workflows/prod-image.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: monica-prod-image
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/hokwanhung/monica
+
+jobs:
+  build-and-dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Stamp version files
+        run: scripts/docker/build.sh --skip-build "${GITHUB_SHA}"
+
+      - name: Build and push amd64 image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: scripts/docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:prod
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:prod
+          cache-to: type=inline
+
+      - name: Make GHCR package public
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --method PUT \
+            -H "Accept: application/vnd.github+json" \
+            "/user/packages/container/monica/visibility" \
+            -f visibility=public || true
+
+      - name: Dispatch VM deploy
+        env:
+          DISPATCH_TOKEN: ${{ secrets.MONICA_GCP_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "${DISPATCH_TOKEN}" ]; then
+            echo "MONICA_GCP_DISPATCH_TOKEN is not set; image pushed, VM deploy skipped."
+            exit 0
+          fi
+          curl -fsS -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${DISPATCH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/hokwanhung/monica-gcp/dispatches \
+            -d "{\"event_type\":\"monica-image-pushed\",\"client_payload\":{\"sha\":\"${GITHUB_SHA}\",\"digest\":\"${{ steps.build.outputs.digest }}\",\"image\":\"${IMAGE_NAME}@${{ steps.build.outputs.digest }}\"}}"
