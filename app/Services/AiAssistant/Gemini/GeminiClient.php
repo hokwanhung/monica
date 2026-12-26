@@ -2,6 +2,7 @@
 
 namespace App\Services\AiAssistant\Gemini;
 
+use App\Services\AiAssistant\GeminiApiKey;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -9,9 +10,13 @@ use Throwable;
 
 class GeminiClient implements GeminiClientInterface
 {
+    public function __construct(private GeminiApiKey $apiKey)
+    {
+    }
+
     public function isConfigured(): bool
     {
-        return filled(config('services.gemini.api_key'));
+        return $this->apiKey->isConfigured();
     }
 
     /**
@@ -55,7 +60,7 @@ class GeminiClient implements GeminiClientInterface
             $response = Http::timeout(60)
                 ->acceptJson()
                 ->withHeaders([
-                    'x-goog-api-key' => (string) config('services.gemini.api_key'),
+                    'x-goog-api-key' => (string) $this->apiKey->get(),
                 ])
                 ->post($url, $payload);
         } catch (ConnectionException $exception) {

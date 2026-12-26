@@ -82,6 +82,36 @@ class AiAssistantControllerTest extends FeatureTestCase
         ]);
     }
 
+    public function test_admin_can_save_a_masked_gemini_key()
+    {
+        $this->signInAdmin();
+
+        $this->get(route('settings.ai.settings'))
+            ->assertOk()
+            ->assertSee('type="password"', false)
+            ->assertDontSee('secret-gemini-key');
+
+        $this->post(route('settings.ai.key'), [
+            'gemini_api_key' => 'secret-gemini-key',
+        ])->assertRedirect(route('settings.ai.settings'));
+
+        $this->get(route('settings.ai.settings'))
+            ->assertOk()
+            ->assertDontSee('secret-gemini-key');
+
+        $this->assertTrue(app(\App\Services\AiAssistant\GeminiApiKey::class)->isConfigured());
+        $this->assertSame('secret-gemini-key', app(\App\Services\AiAssistant\GeminiApiKey::class)->get());
+    }
+
+    public function test_non_admin_cannot_open_assistant_settings()
+    {
+        $user = $this->signIn();
+        $user->admin = false;
+        $user->save();
+
+        $this->get(route('settings.ai.settings'))->assertForbidden();
+    }
+
     public function test_cancel_writes_nothing()
     {
         $admin = $this->signInAdmin();

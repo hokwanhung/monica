@@ -303,6 +303,8 @@ Route::middleware(['auth', 'verified', 'mfa'])->group(function () {
 
         Route::name('ai.')->group(function () {
             Route::get('/settings/ai', 'Settings\\AiAssistantController@history')->name('history');
+            Route::get('/settings/assistant', 'Settings\\AiAssistantController@settings')->name('settings');
+            Route::post('/settings/assistant', 'Settings\\AiAssistantController@saveKey')->name('key');
             Route::post('/settings/ai/chat', 'Settings\\AiAssistantController@chat')->name('chat');
             Route::post('/settings/ai/confirm', 'Settings\\AiAssistantController@confirm')->name('confirm');
             Route::post('/settings/ai/cancel', 'Settings\\AiAssistantController@cancel')->name('cancel');

@@ -31,7 +31,7 @@ class GeminiClientTest extends TestCase
             ], 200),
         ]);
 
-        $client = new GeminiClient;
+        $client = app(GeminiClient::class);
         $response = $client->generate(
             [
                 [

@@ -2,17 +2,23 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Helpers\AccountHelper;
 use App\Http\Controllers\Controller;
 use App\Services\AiAssistant\AiAssistantService;
+use App\Services\AiAssistant\GeminiApiKey;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 use RuntimeException;
 use Throwable;
 
 class AiAssistantController extends Controller
 {
-    public function __construct(private AiAssistantService $assistant)
-    {
+    public function __construct(
+        private AiAssistantService $assistant,
+        private GeminiApiKey $apiKey,
+    ) {
         $this->middleware(function ($request, $next) {
             if (! auth()->user() || ! auth()->user()->admin) {
                 abort(403);
@@ -20,6 +26,33 @@ class AiAssistantController extends Controller
 
             return $next($request);
         });
+    }
+
+    public function settings(): View
+    {
+        return view('settings.ai.index', [
+            'configured' => $this->apiKey->isConfigured(),
+            'hasStoredKey' => $this->apiKey->hasStoredKey(),
+            'accountHasLimitations' => AccountHelper::hasLimitations(auth()->user()->account),
+        ]);
+    }
+
+    public function saveKey(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'gemini_api_key' => 'nullable|string|max:512',
+            'clear_gemini_api_key' => 'nullable|boolean',
+        ]);
+
+        if ($request->boolean('clear_gemini_api_key')) {
+            $this->apiKey->clear();
+        } elseif (filled($validated['gemini_api_key'] ?? null)) {
+            $this->apiKey->store(trim($validated['gemini_api_key']));
+        }
+
+        return redirect()
+            ->route('settings.ai.settings')
+            ->with('status', trans('settings.ai_assistant_saved'));
     }
 
     public function history(): JsonResponse

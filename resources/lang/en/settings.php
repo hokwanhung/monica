@@ -19,6 +19,7 @@ return [
     'sidebar_settings_dav' => 'DAV Resources',
     'sidebar_settings_security' => 'Security',
     'sidebar_settings_auditlogs' => 'Audit logs',
+    'sidebar_settings_ai' => 'AI assistant',
 
     'title_general' => 'General Information',
     'title_i18n' => 'International settings',
@@ -555,4 +556,14 @@ return [
     'logs_subject' => 'Subject',
     'logs_size' => 'Size (Kb)',
     'logs_object' => 'Object',
+
+    'ai_assistant_title' => 'AI assistant',
+    'ai_assistant_help' => 'Paste the Google Gemini API key for the administrator assistant. The key stays on the server and is never shown again.',
+    'ai_assistant_key' => 'Gemini API key',
+    'ai_assistant_key_placeholder' => 'Paste the API key',
+    'ai_assistant_key_saved' => 'A key is already saved. Leave this blank to keep it.',
+    'ai_assistant_key_help' => 'The value is masked like a password.',
+    'ai_assistant_key_clear' => 'Remove the stored key',
+    'ai_assistant_save' => 'Save',
+    'ai_assistant_saved' => 'The assistant settings have been saved.',
 ];

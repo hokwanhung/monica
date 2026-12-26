@@ -5,7 +5,7 @@
        data-confirm-url="{{ route('settings.ai.confirm') }}"
        data-cancel-url="{{ route('settings.ai.cancel') }}"
        data-csrf="{{ csrf_token() }}"
-       data-configured="{{ filled(config('services.gemini.api_key')) ? '1' : '0' }}">
+       data-configured="{{ app(\App\Services\AiAssistant\GeminiApiKey::class)->isConfigured() ? '1' : '0' }}">
     <button type="button" id="monica-ai-toggle" class="monica-ai-toggle" aria-label="{{ trans('app.ai_assistant') }}">AI</button>
     <div id="monica-ai-panel" class="monica-ai-panel" hidden>
       <div class="monica-ai-header">
