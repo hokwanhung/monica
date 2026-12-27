@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Helpers\DeskReturn;
 use App\Helpers\InstanceHelper;
 use App\Http\Controllers\Controller;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
+use Illuminate\Http\Request;
 
 class LoginController extends Controller
 {
@@ -45,6 +47,23 @@ class LoginController extends Controller
             return redirect()->route('register');
         }
 
+        DeskReturn::remember(request());
+
         return $this->showLoginForm();
+    }
+
+    public function showLoginForm()
+    {
+        DeskReturn::remember(request());
+
+        return view('auth.login');
+    }
+
+    protected function authenticated(Request $request, $user)
+    {
+        $desk = DeskReturn::intended($request);
+        if ($desk && ! DeskReturn::pendingMfa($user)) {
+            return redirect()->away($desk);
+        }
     }
 }

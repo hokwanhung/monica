@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Helpers\DeskReturn;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,11 @@ class Validate2faController extends Controller
         }
         if ($request->has('url')) {
             return redirect(urldecode($request->input('url')));
+        }
+
+        $desk = DeskReturn::intended($request);
+        if ($desk) {
+            return redirect()->away($desk);
         }
 
         return redirect()->route('login');
