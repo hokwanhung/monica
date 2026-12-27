@@ -246,10 +246,14 @@ jobs:
         run: php artisan dusk:chrome-driver --detect
       - name: Start Chrome Driver
         run: |
-          if [ -x vendor/laravel/dusk/bin/chromedriver-linux64/chromedriver ]; then
+          ls -la vendor/laravel/dusk/bin/ || true
+          if [ -f vendor/laravel/dusk/bin/chromedriver-linux64/chromedriver ]; then
             cp vendor/laravel/dusk/bin/chromedriver-linux64/chromedriver vendor/laravel/dusk/bin/chromedriver-linux
+          elif [ -f vendor/laravel/dusk/bin/chromedriver ]; then
+            cp vendor/laravel/dusk/bin/chromedriver vendor/laravel/dusk/bin/chromedriver-linux
           fi
           chmod -R 0755 vendor/laravel/dusk/bin/
+          test -x vendor/laravel/dusk/bin/chromedriver-linux
           ./vendor/laravel/dusk/bin/chromedriver-linux --port=9515 &
 
       - name: Run http server
