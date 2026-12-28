@@ -1,4 +1,4 @@
-@if (auth()->check() && auth()->user()->admin)
+@if (auth()->check())
   <div id="monica-ai-assistant"
        data-history-url="{{ route('settings.ai.history') }}"
        data-chat-url="{{ route('settings.ai.chat') }}"

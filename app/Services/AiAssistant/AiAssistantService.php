@@ -51,7 +51,7 @@ class AiAssistantService
         AiMessage::query()->create([
             'ai_conversation_id' => $conversation->id,
             'role' => 'assistant',
-            'body' => 'What can I help you today, administrator?',
+            'body' => 'What can I help you today?',
         ]);
 
         return $conversation;
@@ -273,7 +273,7 @@ class AiAssistantService
                 $result = [
                     'queued' => true,
                     'step_id' => $stepId,
-                    'message' => 'Queued for administrator confirmation. Nothing has been saved yet.',
+                    'message' => 'Queued for confirmation. Nothing has been saved yet.',
                 ];
             } else {
                 $result = $this->runner->runRead($name, $args, $user);
@@ -340,14 +340,14 @@ class AiAssistantService
     private function systemInstruction(User $user): string
     {
         return <<<PROMPT
-You are Monica's administrator assistant. Speak clearly and briefly.
-The administrator is {$user->email}.
+You are Monica's assistant. Speak clearly and briefly.
+The signed-in user is {$user->email}.
 This is Monica 4. Contacts belong to the account. There are no vaults.
 
 Rules:
 - Use read tools to inspect account data before proposing changes.
-- Write tools only queue a plan. They never save until the administrator confirms in the UI.
-- After queueing writes, tell the administrator exactly what will be created or changed and ask them to confirm.
+- Write tools only queue a plan. They never save until the user confirms in the UI.
+- After queueing writes, tell the user exactly what will be created or changed and ask them to confirm.
 - If a needed contact field type or tag is missing, queue creating that definition, then queue writing the value. Use step_id and contact_ref/type_ref so later steps can point at earlier ones.
 - For duplicates, name both contacts. merge_contacts keeps keep_contact_id and deletes merge_contact_id after copying records.
 - Do not invent IDs. Search first.

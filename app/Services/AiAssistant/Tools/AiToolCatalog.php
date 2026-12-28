@@ -61,7 +61,7 @@ class AiToolCatalog
     private function writeDeclarations(): array
     {
         return [
-            $this->declaration('create_contact', 'Queue creating a contact. Does not save until the administrator confirms.', [
+            $this->declaration('create_contact', 'Queue creating a contact. Does not save until the user confirms.', [
                 'step_id' => ['type' => 'string', 'description' => 'Short id used by later steps, for example c1'],
                 'first_name' => ['type' => 'string'],
                 'last_name' => ['type' => 'string'],

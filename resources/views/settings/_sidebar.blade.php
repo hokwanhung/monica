@@ -77,13 +77,11 @@
       'title' => 'settings.sidebar_settings_security'])
     @endcomponent
 
-    @if (auth()->user()->admin)
-      @component('components.sidebar', [
-        'route' => 'settings.ai.settings',
-        'icon' => 'fa fa-comment',
-        'title' => 'settings.sidebar_settings_ai'])
-      @endcomponent
-    @endif
+    @component('components.sidebar', [
+      'route' => 'settings.ai.settings',
+      'icon' => 'fa fa-comment',
+      'title' => 'settings.sidebar_settings_ai'])
+    @endcomponent
 
   </ul>
 </div>

@@ -20,7 +20,7 @@ class AiAssistantController extends Controller
         private GeminiApiKey $apiKey,
     ) {
         $this->middleware(function ($request, $next) {
-            if (! auth()->user() || ! auth()->user()->admin) {
+            if (! auth()->user()) {
                 abort(403);
             }
 

@@ -2,27 +2,27 @@
 
 namespace Tests\Feature;
 
-use App\Models\User\User;
 use App\Services\AiAssistant\Gemini\GeminiClientInterface;
 use Tests\FeatureTestCase;
 use Tests\Support\FakeGeminiClient;
 
 class AiAssistantControllerTest extends FeatureTestCase
 {
-    public function test_non_admin_cannot_use_the_assistant()
+    public function test_signed_in_user_can_use_the_assistant()
     {
         $user = $this->signIn();
         $user->admin = false;
         $user->save();
 
-        $this->postJson(route('settings.ai.chat'), ['message' => 'Hello'])
-            ->assertForbidden();
+        $this->getJson(route('settings.ai.history'))
+            ->assertOk()
+            ->assertJsonPath('data.messages.0.body', 'What can I help you today?');
     }
 
     public function test_chat_without_a_key_returns_a_configured_error()
     {
         config(['services.gemini.api_key' => null]);
-        $admin = $this->signInAdmin();
+        $this->signIn();
         $fake = new FakeGeminiClient;
         $fake->configured = false;
         $this->app->instance(GeminiClientInterface::class, $fake);
@@ -34,7 +34,7 @@ class AiAssistantControllerTest extends FeatureTestCase
 
     public function test_confirm_is_required_before_a_contact_is_created()
     {
-        $admin = $this->signInAdmin();
+        $user = $this->signIn();
         $this->fakeGemini([
             FakeGeminiClient::modelParts([
                 [
@@ -56,14 +56,14 @@ class AiAssistantControllerTest extends FeatureTestCase
 
         $this->getJson(route('settings.ai.history'))
             ->assertOk()
-            ->assertJsonPath('data.messages.0.body', 'What can I help you today, administrator?');
+            ->assertJsonPath('data.messages.0.body', 'What can I help you today?');
 
         $response = $this->postJson(route('settings.ai.chat'), [
             'message' => 'Please add Jane Doe',
         ])->assertOk();
 
         $this->assertDatabaseMissing('contacts', [
-            'account_id' => $admin->account_id,
+            'account_id' => $user->account_id,
             'first_name' => 'Jane',
             'last_name' => 'Doe',
         ]);
@@ -76,15 +76,15 @@ class AiAssistantControllerTest extends FeatureTestCase
         ])->assertOk();
 
         $this->assertDatabaseHas('contacts', [
-            'account_id' => $admin->account_id,
+            'account_id' => $user->account_id,
             'first_name' => 'Jane',
             'last_name' => 'Doe',
         ]);
     }
 
-    public function test_admin_can_save_a_masked_gemini_key()
+    public function test_signed_in_user_can_save_a_masked_gemini_key()
     {
-        $this->signInAdmin();
+        $this->signIn();
 
         $this->get(route('settings.ai.settings'))
             ->assertOk()
@@ -103,18 +103,20 @@ class AiAssistantControllerTest extends FeatureTestCase
         $this->assertSame('secret-gemini-key', app(\App\Services\AiAssistant\GeminiApiKey::class)->get());
     }
 
-    public function test_non_admin_cannot_open_assistant_settings()
+    public function test_signed_in_user_can_open_assistant_settings()
     {
         $user = $this->signIn();
         $user->admin = false;
         $user->save();
 
-        $this->get(route('settings.ai.settings'))->assertForbidden();
+        $this->get(route('settings.ai.settings'))
+            ->assertOk()
+            ->assertSee('type="password"', false);
     }
 
     public function test_cancel_writes_nothing()
     {
-        $admin = $this->signInAdmin();
+        $user = $this->signIn();
         $this->fakeGemini([
             FakeGeminiClient::modelParts([
                 [
@@ -142,19 +144,10 @@ class AiAssistantControllerTest extends FeatureTestCase
         ])->assertOk();
 
         $this->assertDatabaseMissing('contacts', [
-            'account_id' => $admin->account_id,
+            'account_id' => $user->account_id,
             'first_name' => 'Paul',
             'last_name' => 'Cancel',
         ]);
-    }
-
-    private function signInAdmin(): User
-    {
-        $user = $this->signIn();
-        $user->admin = true;
-        $user->save();
-
-        return $user;
     }
 
     /**

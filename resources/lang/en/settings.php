@@ -558,7 +558,7 @@ return [
     'logs_object' => 'Object',
 
     'ai_assistant_title' => 'AI assistant',
-    'ai_assistant_help' => 'Paste the Google Gemini API key for the administrator assistant. The key stays on the server and is never shown again.',
+    'ai_assistant_help' => 'Paste the Google Gemini API key for the assistant. The key stays on the server and is never shown again.',
     'ai_assistant_key' => 'Gemini API key',
     'ai_assistant_key_placeholder' => 'Paste the API key',
     'ai_assistant_key_saved' => 'A key is already saved. Leave this blank to keep it.',
