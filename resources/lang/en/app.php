@@ -59,8 +59,10 @@ return [
     'ai_assistant' => 'AI assistant',
     'ai_assistant_placeholder' => 'Write a paragraph or a question',
     'ai_assistant_send' => 'Send',
+    'ai_assistant_greeting' => 'What can I help you today?',
     'ai_assistant_not_configured' => 'The assistant is not configured.',
     'ai_assistant_confirm_title' => 'Please confirm these changes',
+    'ai_assistant_failed' => 'The assistant could not complete that request.',
 
     'main_nav_cta' => 'Add people',
     'main_nav_dashboard' => 'Dashboard',

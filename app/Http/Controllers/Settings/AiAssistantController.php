@@ -76,7 +76,7 @@ class AiAssistantController extends Controller
             ], 422);
         } catch (Throwable $exception) {
             return response()->json([
-                'message' => 'The assistant could not complete that request.',
+                'message' => trans('app.ai_assistant_failed'),
             ], 422);
         }
 

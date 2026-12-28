@@ -57,4 +57,47 @@ class GeminiClientTest extends TestCase
                 && $request->hasHeader('x-goog-api-key', 'test-key');
         });
     }
+
+    public function test_it_retries_when_gemini_is_busy()
+    {
+        config([
+            'services.gemini.api_key' => 'test-key',
+            'services.gemini.model' => 'gemini-3.8-flash',
+            'services.gemini.base_url' => 'https://generativelanguage.googleapis.com/v1beta',
+        ]);
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push(['error' => ['message' => 'busy', 'status' => 'UNAVAILABLE']], 503)
+                ->push([
+                    'candidates' => [
+                        [
+                            'content' => [
+                                'role' => 'model',
+                                'parts' => [
+                                    ['text' => 'Hello'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ], 200),
+        ]);
+
+        $client = app(GeminiClient::class);
+        $response = $client->generate(
+            [
+                [
+                    'role' => 'user',
+                    'parts' => [
+                        ['text' => 'Hi'],
+                    ],
+                ],
+            ],
+            [],
+            'You are Monica.'
+        );
+
+        $this->assertSame('Hello', $response['candidates'][0]['content']['parts'][0]['text']);
+        Http::assertSentCount(2);
+    }
 }

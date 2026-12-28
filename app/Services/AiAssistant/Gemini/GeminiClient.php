@@ -5,6 +5,7 @@ namespace App\Services\AiAssistant\Gemini;
 use App\Services\AiAssistant\GeminiApiKey;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -56,26 +57,52 @@ class GeminiClient implements GeminiClientInterface
             ];
         }
 
-        try {
-            $response = Http::timeout(60)
-                ->acceptJson()
-                ->withHeaders([
-                    'x-goog-api-key' => (string) $this->apiKey->get(),
-                ])
-                ->post($url, $payload);
-        } catch (ConnectionException $exception) {
-            throw new RuntimeException('Gemini request failed.');
-        } catch (Throwable $exception) {
-            throw new RuntimeException('Gemini request failed.');
+        $response = null;
+        $attempts = 3;
+
+        for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+            try {
+                $response = Http::timeout(60)
+                    ->acceptJson()
+                    ->withHeaders([
+                        'x-goog-api-key' => (string) $this->apiKey->get(),
+                    ])
+                    ->post($url, $payload);
+            } catch (ConnectionException $exception) {
+                if ($attempt >= 2) {
+                    throw new RuntimeException('Gemini request failed.');
+                }
+                usleep(400000 * $attempt);
+                continue;
+            } catch (Throwable $exception) {
+                throw new RuntimeException('Gemini request failed.');
+            }
+
+            if ($response->successful()) {
+                /** @var array<string, mixed> $json */
+                $json = $response->json() ?? [];
+
+                return $json;
+            }
+
+            $status = $response->status();
+            $retryable = in_array($status, [429, 500, 503], true);
+            if (! $retryable || $attempt === $attempts) {
+                Log::warning('Gemini request failed.', [
+                    'status' => $status,
+                    'error' => substr((string) $response->json('error.message'), 0, 300),
+                ]);
+
+                if ($status === 429 || $status === 503) {
+                    throw new RuntimeException('Gemini is busy. Try again in a moment.');
+                }
+
+                throw new RuntimeException('Gemini request failed.');
+            }
+
+            usleep(400000 * $attempt);
         }
 
-        if (! $response->successful()) {
-            throw new RuntimeException('Gemini request failed.');
-        }
-
-        /** @var array<string, mixed> $json */
-        $json = $response->json() ?? [];
-
-        return $json;
+        throw new RuntimeException('Gemini request failed.');
     }
 }
