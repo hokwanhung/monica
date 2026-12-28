@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class AiAssistantController extends Controller
@@ -62,11 +63,15 @@ class AiAssistantController extends Controller
         ]);
     }
 
-    public function chat(Request $request): JsonResponse
+    public function chat(Request $request): JsonResponse|StreamedResponse
     {
         $validated = $request->validate([
             'message' => 'required|string|max:8000',
         ]);
+
+        if ($this->wantsStream($request)) {
+            return $this->streamChat($validated['message']);
+        }
 
         try {
             $data = $this->assistant->chat(auth()->user(), $validated['message']);
@@ -81,6 +86,63 @@ class AiAssistantController extends Controller
         }
 
         return response()->json(['data' => $data]);
+    }
+
+    private function wantsStream(Request $request): bool
+    {
+        return $request->boolean('stream')
+            || str_contains((string) $request->header('Accept'), 'text/event-stream');
+    }
+
+    private function streamChat(string $message): StreamedResponse
+    {
+        $user = auth()->user();
+
+        return response()->stream(function () use ($user, $message) {
+            ignore_user_abort(true);
+            $this->prepareStream();
+
+            try {
+                $this->assistant->chat($user, $message, function (string $event, array $data) {
+                    $this->emitStreamEvent($event, $data);
+                });
+            } catch (RuntimeException $exception) {
+                $this->emitStreamEvent('error', ['message' => $exception->getMessage()]);
+            } catch (Throwable $exception) {
+                $this->emitStreamEvent('error', ['message' => trans('app.ai_assistant_failed')]);
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache, no-transform',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
+    private function prepareStream(): void
+    {
+        @ini_set('zlib.output_compression', '0');
+
+        echo ": stream open\n\n";
+        $this->flushStream();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function emitStreamEvent(string $event, array $data): void
+    {
+        echo 'event: '.$event."\n";
+        echo 'data: '.json_encode($data)."\n\n";
+        $this->flushStream();
+    }
+
+    private function flushStream(): void
+    {
+        if (ob_get_level() > 0) {
+            ob_flush();
+        }
+
+        flush();
     }
 
     public function confirm(Request $request): JsonResponse

@@ -44,6 +44,27 @@ class FakeGeminiClient implements GeminiClientInterface
     }
 
     /**
+     * @param  array<int, array<string, mixed>>  $contents
+     * @param  array<int, array<string, mixed>>  $functionDeclarations
+     * @param  callable(string): void|null  $onText
+     * @return array<string, mixed>
+     */
+    public function generateStream(array $contents, array $functionDeclarations, string $systemInstruction, ?callable $onText = null): array
+    {
+        $response = $this->generate($contents, $functionDeclarations, $systemInstruction);
+        $parts = $response['candidates'][0]['content']['parts'] ?? [];
+        if ($onText && is_array($parts)) {
+            foreach ($parts as $part) {
+                if (is_array($part) && isset($part['text']) && is_string($part['text']) && empty($part['thought'])) {
+                    $onText($part['text']);
+                }
+            }
+        }
+
+        return $response;
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $parts
      * @return array<string, mixed>
      */

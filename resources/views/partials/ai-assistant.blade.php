@@ -41,6 +41,7 @@
     .monica-ai-message { margin-bottom: 10px; padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; }
     .monica-ai-message.user { margin-left: 32px; background: #325776; color: #fff; }
     .monica-ai-message.assistant { margin-right: 32px; background: #f5f5f5; color: #363636; }
+    .monica-ai-message.assistant.pending { color: #6c757d; font-style: italic; }
     .monica-ai-pending { margin: 0 16px 8px; padding: 10px; border: 1px solid #c5d4e0; background: #eef3f7; border-radius: 8px; }
     .monica-ai-pending ul { margin: 8px 0 12px 18px; }
     .monica-ai-pending .actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -48,6 +49,7 @@
     .monica-ai-form { flex-shrink: 0; border-top: 1px solid #ededed; padding: 12px; }
     .monica-ai-form textarea { width: 100%; margin-bottom: 8px; }
     .monica-ai-form button, .monica-ai-pending button { background: #325776; color: #fff; border: 0; border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+    .monica-ai-form button:disabled, .monica-ai-form textarea:disabled { opacity: 0.7; cursor: default; }
     .monica-ai-pending .cancel { background: #fff; color: #363636; border: 1px solid #dbdbdb; }
   </style>
   <script>
@@ -60,10 +62,12 @@
       var errorEl = document.getElementById('monica-ai-error');
       var draftEl = document.getElementById('monica-ai-draft');
       var form = document.getElementById('monica-ai-form');
+      var sendBtn = form.querySelector('button[type="submit"]');
       var configured = root.getAttribute('data-configured') === '1';
       var pendingAction = null;
       var loaded = false;
       var busy = false;
+      var thinkingText = '{{ trans('app.ai_assistant_thinking') }}';
 
       function setError(message) {
         errorEl.hidden = !message;
@@ -73,15 +77,22 @@
       function setBusy(value) {
         busy = value;
         draftEl.disabled = busy || !configured || !!pendingAction;
+        if (sendBtn) sendBtn.disabled = draftEl.disabled;
+      }
+
+      function appendMessage(role, body, pending) {
+        var item = document.createElement('div');
+        item.className = 'monica-ai-message ' + role + (pending ? ' pending' : '');
+        item.textContent = body;
+        messagesEl.appendChild(item);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+        return item;
       }
 
       function render(payload) {
         messagesEl.innerHTML = '';
         (payload.messages || []).forEach(function (message) {
-          var item = document.createElement('div');
-          item.className = 'monica-ai-message ' + message.role;
-          item.textContent = message.body;
-          messagesEl.appendChild(item);
+          appendMessage(message.role, message.body, false);
         });
         if (!configured) {
           var notice = document.createElement('p');
@@ -134,6 +145,44 @@
         });
       }
 
+      function readStream(response, onEvent) {
+        if (!response.body || !response.body.getReader) {
+          return response.text().then(function (text) {
+            throw new Error('{{ trans('app.ai_assistant_failed') }}');
+          });
+        }
+        var reader = response.body.getReader();
+        var decoder = new TextDecoder();
+        var buffer = '';
+
+        function consume(block) {
+          var event = 'message';
+          var data = '';
+          block.split('\n').forEach(function (line) {
+            if (line.indexOf('event:') === 0) event = line.slice(6).trim();
+            if (line.indexOf('data:') === 0) data += line.slice(5).trim();
+          });
+          if (!data) return;
+          onEvent(event, JSON.parse(data));
+        }
+
+        function pump() {
+          return reader.read().then(function (result) {
+            buffer += decoder.decode(result.value || new Uint8Array(), { stream: !result.done });
+            var parts = buffer.split('\n\n');
+            buffer = parts.pop();
+            parts.forEach(consume);
+            if (result.done) {
+              if (buffer.trim()) consume(buffer);
+              return;
+            }
+            return pump();
+          });
+        }
+
+        return pump();
+      }
+
       function loadHistory() {
         return request(root.getAttribute('data-history-url')).then(function (body) {
           loaded = true;
@@ -143,16 +192,76 @@
         });
       }
 
-      function post(url, payload, restoreDraft) {
+      function post(url, payload) {
         setBusy(true);
+        appendMessage('assistant', thinkingText, true);
         request(url, { method: 'POST', body: JSON.stringify(payload) }).then(function (body) {
           render(body.data || {});
         }).catch(function (error) {
           var message = error.message;
-          if (restoreDraft && !draftEl.value) draftEl.value = restoreDraft;
           setBusy(false);
           loadHistory().then(function () {
             setError(message);
+          });
+        });
+      }
+
+      function streamChat(message) {
+        setBusy(true);
+        appendMessage('user', message, false);
+        var assistantEl = appendMessage('assistant', thinkingText, true);
+        var streamed = '';
+
+        return fetch(root.getAttribute('data-chat-url'), {
+          method: 'POST',
+          headers: {
+            'Accept': 'text/event-stream',
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': root.getAttribute('data-csrf'),
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify({ message: message, stream: true })
+        }).then(function (response) {
+          var type = response.headers.get('content-type') || '';
+          if (!response.ok || type.indexOf('text/event-stream') === -1) {
+            return response.text().then(function (text) {
+              var body = {};
+              try { body = text ? JSON.parse(text) : {}; } catch (error) {}
+              throw new Error(body.message || '{{ trans('app.ai_assistant_failed') }}');
+            });
+          }
+
+          var finished = false;
+          return readStream(response, function (event, data) {
+            if (event === 'status' && !streamed) {
+              assistantEl.textContent = data.message || thinkingText;
+              messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+            if (event === 'delta' && data.text) {
+              streamed += data.text;
+              assistantEl.className = 'monica-ai-message assistant';
+              assistantEl.textContent = streamed;
+              messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+            if (event === 'done') {
+              finished = true;
+              render(data.data || {});
+            }
+            if (event === 'error') {
+              throw new Error(data.message || '{{ trans('app.ai_assistant_failed') }}');
+            }
+          }).then(function () {
+            if (!finished) {
+              throw new Error('{{ trans('app.ai_assistant_failed') }}');
+            }
+          });
+        }).catch(function (error) {
+          var text = error.message;
+          if (!draftEl.value) draftEl.value = message;
+          setBusy(false);
+          loadHistory().then(function () {
+            setError(text);
           });
         });
       }
@@ -161,7 +270,8 @@
         var message = draftEl.value.trim();
         if (!message || !configured || pendingAction || busy) return;
         draftEl.value = '';
-        post(root.getAttribute('data-chat-url'), { message: message }, message);
+        setError('');
+        streamChat(message);
       }
 
       document.getElementById('monica-ai-toggle').onclick = function () {

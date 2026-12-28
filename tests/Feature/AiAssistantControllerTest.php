@@ -114,6 +114,30 @@ class AiAssistantControllerTest extends FeatureTestCase
             ->assertSee('type="password"', false);
     }
 
+    public function test_chat_can_stream_the_assistant_reply()
+    {
+        $this->signIn();
+        $this->fakeGemini([
+            FakeGeminiClient::modelParts([
+                ['text' => 'Hello from the stream.'],
+            ]),
+        ]);
+
+        $response = $this->post(route('settings.ai.chat'), [
+            'message' => 'Hello',
+            'stream' => true,
+        ], [
+            'Accept' => 'text/event-stream',
+        ]);
+
+        $response->assertOk();
+        $this->assertStringContainsString('text/event-stream', (string) $response->headers->get('content-type'));
+        $stream = $response->streamedContent();
+        $this->assertStringContainsString('event: delta', $stream);
+        $this->assertStringContainsString('Hello from the stream.', $stream);
+        $this->assertStringContainsString('event: done', $stream);
+    }
+
     public function test_cancel_writes_nothing()
     {
         $user = $this->signIn();

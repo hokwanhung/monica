@@ -23,7 +23,7 @@ class GeminiResponseParser
                     continue;
                 }
 
-                if (isset($part['text']) && is_string($part['text'])) {
+                if (isset($part['text']) && is_string($part['text']) && empty($part['thought'])) {
                     $text .= $part['text'];
                 }
 

@@ -70,7 +70,7 @@ class AiAssistantService
     /**
      * @return array<string, mixed>
      */
-    public function chat(User $user, string $message): array
+    public function chat(User $user, string $message, ?callable $emit = null): array
     {
         if (! $this->gemini->isConfigured()) {
             throw new RuntimeException('The assistant is not configured.');
@@ -95,8 +95,19 @@ class AiAssistantService
         $queued = [];
         $assistantText = '';
 
+        if ($emit) {
+            $emit('status', ['message' => trans('app.ai_assistant_thinking')]);
+        }
+
         for ($round = 0; $round < 8; $round++) {
-            $response = $this->gemini->generate($contents, $this->catalog->declarations(), $this->systemInstruction($user));
+            $response = $this->gemini->generateStream(
+                $contents,
+                $this->catalog->declarations(),
+                $this->systemInstruction($user),
+                $emit ? function (string $delta) use ($emit) {
+                    $emit('delta', ['text' => $delta]);
+                } : null
+            );
             $parsed = $this->parser->parse($response);
 
             if ($parsed['modelContent']) {
@@ -120,6 +131,10 @@ class AiAssistantService
 
             if ($parsed['text'] !== '') {
                 $assistantText = $parsed['text'];
+            }
+
+            if ($emit) {
+                $emit('status', ['message' => trans('app.ai_assistant_working')]);
             }
         }
 
@@ -151,7 +166,13 @@ class AiAssistantService
             ]);
         }
 
-        return $this->payload($conversation->fresh(['messages']) ?? $conversation, $pending);
+        $payload = $this->payload($conversation->fresh(['messages']) ?? $conversation, $pending);
+
+        if ($emit) {
+            $emit('done', ['data' => $payload]);
+        }
+
+        return $payload;
     }
 
     /**
