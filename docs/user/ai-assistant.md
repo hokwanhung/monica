@@ -16,6 +16,8 @@ The panel shows the greeting **What can I help you today?** as soon as it opens,
 - **Shift+Enter** starts a new line.
 - **Send** also submits the question.
 
+After send, the question stays in the transcript and the panel shows **Thinking…**. The reply streams in as Gemini produces it. If the assistant looks up records, the panel shows **Checking your records…**.
+
 The assistant asks for confirmation before it writes contacts or other records.
 
 ## When Gemini is busy
