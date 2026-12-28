@@ -10,3 +10,4 @@ See documentations about:
 
 - [Setup your phone, or desktop app to sync contacts](carddav.md)
 - [Enhance security of your account](security.md)
+- [Use the AI assistant](ai-assistant.md)
