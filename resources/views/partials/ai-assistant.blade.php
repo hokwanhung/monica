@@ -173,6 +173,11 @@
         event.preventDefault();
         submitDraft();
       };
+      draftEl.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+        event.preventDefault();
+        submitDraft();
+      });
     })();
   </script>
 @endif
