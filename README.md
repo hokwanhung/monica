@@ -18,8 +18,17 @@
 
 Monica is a great open source personal relationship management system.
 
-This fork stays on Monica 4 until Monica 5 or Monica 6 has a stable release. The `4.x` branch is the default. Signed-in users get a Gemini chat assistant. Enter the Gemini API key in Settings, in a masked field. Enter sends a question, and Shift+Enter starts a new line. The assistant asks for confirmation before it writes. See [AI assistant](docs/user/ai-assistant.md).
+This fork stays on [Monica 4](https://github.com/monicahq/monica/tree/4.x) until Monica 5 or Monica 6 has a stable release. The `4.x` branch is the default.
 
+## What this fork adds
+
+This repository is still Monica 4. Use this copy if the extras below help. [Upstream Monica](https://github.com/monicahq/monica) remains the official project.
+
+* **Gemini chat assistant.** Signed-in users get a chat panel on every page. Enter the Gemini API key in Settings, in a masked field. Enter sends a question, and Shift+Enter starts a new line. The assistant asks for confirmation before it writes. See [AI assistant](docs/user/ai-assistant.md).
+* **WhatsApp profile import.** The `main` branch of this fork can load JSON contact profiles into a vault with `php artisan monica:import-chat-profile`. The command writes notes, labels, and hang-out life events.
+* **Production image.** This fork publishes `ghcr.io/hokwanhung/monica`. Official Monica images on Docker Hub stay at `library/monica`.
+
+- [What this fork adds](#what-this-fork-adds)
 - [Introduction](#introduction)
   - [Purpose](#purpose)
   - [Features](#features)
@@ -100,7 +109,7 @@ We’ve also received lots of positive feedback from users who suffer from Asper
 ### What Monica isn’t
 
  * Monica is not a social network and **it never will be**. It’s not meant to be social. It’s designed to be the opposite: it’s for your eyes only.
- * Monica is not a smart assistant. It won’t guess what you want to do. It’s actually pretty dumb: it will only send you emails for the things you asked to be reminded of.
+ * Upstream Monica is not a smart assistant. It won’t guess what you want to do. It will only send you emails for the things you asked to be reminded of. This fork adds an optional Gemini chat panel. The assistant still does not write until you confirm.
  * Monica is not a tool that will scan your data and do nasty things with it. It’s your data, your server, do whatever you want with it. You’re in control of your data.
 
 ### Where does this tool come from?
