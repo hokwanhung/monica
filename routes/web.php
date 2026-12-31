@@ -52,6 +52,7 @@ Route::middleware(['auth', 'verified', 'mfa'])->group(function () {
     Route::get('/compliance', 'ComplianceController@index')->name('compliance');
     Route::post('/compliance/sign', 'ComplianceController@store');
     Route::get('/changelog', 'ChangelogController@index')->name('changelog.index');
+    Route::get('/assistant', 'Settings\\AiAssistantController@workspace')->name('assistant.index');
 
     Route::get('/emotions', 'EmotionController@primaries');
     Route::get('/emotions/primaries/{emotion}/secondaries', 'EmotionController@secondaries');
@@ -303,11 +304,13 @@ Route::middleware(['auth', 'verified', 'mfa'])->group(function () {
 
         Route::name('ai.')->group(function () {
             Route::get('/settings/ai', 'Settings\\AiAssistantController@history')->name('history');
+            Route::post('/settings/ai', 'Settings\\AiAssistantController@store')->name('store');
             Route::get('/settings/assistant', 'Settings\\AiAssistantController@settings')->name('settings');
             Route::post('/settings/assistant', 'Settings\\AiAssistantController@saveKey')->name('key');
             Route::post('/settings/ai/chat', 'Settings\\AiAssistantController@chat')->name('chat');
             Route::post('/settings/ai/confirm', 'Settings\\AiAssistantController@confirm')->name('confirm');
             Route::post('/settings/ai/cancel', 'Settings\\AiAssistantController@cancel')->name('cancel');
+            Route::get('/settings/ai/{conversation}', 'Settings\\AiAssistantController@show')->name('show');
         });
 
         Route::post('/settings/updateDefaultProfileView', 'SettingsController@updateDefaultProfileView');

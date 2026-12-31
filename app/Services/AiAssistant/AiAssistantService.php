@@ -22,6 +22,7 @@ class AiAssistantService
         private GeminiResponseParser $parser,
         private AiToolCatalog $catalog,
         private AiToolRunner $runner,
+        private AiMarkdown $markdown,
     ) {
     }
 
@@ -30,59 +31,79 @@ class AiAssistantService
         return $this->gemini->isConfigured();
     }
 
-    public function conversationFor(User $user): AiConversation
-    {
-        $conversation = AiConversation::query()
-            ->where('user_id', $user->id)
-            ->where('account_id', $user->account_id)
-            ->latest()
-            ->first();
-
-        if ($conversation) {
-            return $conversation;
-        }
-
-        $conversation = AiConversation::query()->create([
-            'account_id' => $user->account_id,
-            'user_id' => $user->id,
-            'gemini_contents' => [],
-        ]);
-
-        AiMessage::query()->create([
-            'ai_conversation_id' => $conversation->id,
-            'role' => 'assistant',
-            'body' => 'What can I help you today?',
-        ]);
-
-        return $conversation;
-    }
-
     /**
      * @return array<string, mixed>
      */
     public function history(User $user): array
     {
-        $conversation = $this->conversationFor($user);
+        $conversation = AiConversation::query()
+            ->where('user_id', $user->id)
+            ->where('account_id', $user->account_id)
+            ->latest('updated_at')
+            ->first();
 
-        return $this->payload($conversation, $this->pendingFor($conversation));
+        if (! $conversation) {
+            return $this->emptyPayload($user);
+        }
+
+        return $this->payload($user, $conversation, $this->pendingFor($conversation));
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function chat(User $user, string $message, ?callable $emit = null): array
+    public function createConversation(User $user): array
+    {
+        $conversation = $this->blankConversation($user) ?? AiConversation::query()->create([
+            'account_id' => $user->account_id,
+            'user_id' => $user->id,
+            'title' => null,
+            'gemini_contents' => [],
+        ]);
+
+        return $this->payload($user, $conversation, $this->pendingFor($conversation));
+    }
+
+    private function blankConversation(User $user): ?AiConversation
+    {
+        return AiConversation::query()
+            ->where('user_id', $user->id)
+            ->where('account_id', $user->account_id)
+            ->whereDoesntHave('messages')
+            ->latest('updated_at')
+            ->first();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function show(User $user, string $conversationId): array
+    {
+        $conversation = $this->ownedConversation($user, $conversationId);
+
+        return $this->payload($user, $conversation, $this->pendingFor($conversation));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function chat(User $user, string $conversationId, string $message, ?callable $emit = null): array
     {
         if (! $this->gemini->isConfigured()) {
             throw new RuntimeException('The assistant is not configured.');
         }
 
-        $conversation = $this->conversationFor($user);
+        $conversation = $this->ownedConversation($user, $conversationId);
 
         AiMessage::query()->create([
             'ai_conversation_id' => $conversation->id,
             'role' => 'user',
             'body' => $message,
         ]);
+
+        if (! filled($conversation->title)) {
+            $conversation->title = $this->titleFrom($message);
+        }
 
         $contents = $conversation->gemini_contents ?? [];
         $contents[] = [
@@ -109,6 +130,7 @@ class AiAssistantService
                 } : null
             );
             $parsed = $this->parser->parse($response);
+            $this->applyUsage($conversation, $parsed['usage']);
 
             if ($parsed['modelContent']) {
                 $contents[] = $parsed['modelContent'];
@@ -166,7 +188,7 @@ class AiAssistantService
             ]);
         }
 
-        $payload = $this->payload($conversation->fresh(['messages']) ?? $conversation, $pending);
+        $payload = $this->payload($user, $conversation->fresh(['messages']) ?? $conversation, $pending);
 
         if ($emit) {
             $emit('done', ['data' => $payload]);
@@ -241,7 +263,7 @@ class AiAssistantService
             'body' => 'Done. I saved the confirmed changes.',
         ]);
 
-        return array_merge($this->payload($conversation->fresh(['messages']) ?? $conversation, null), [
+        return array_merge($this->payload($user, $conversation->fresh(['messages']) ?? $conversation, null), [
             'results' => $results,
         ]);
     }
@@ -267,7 +289,7 @@ class AiAssistantService
             'body' => 'Cancelled. Nothing was changed.',
         ]);
 
-        return $this->payload($conversation->fresh(['messages']) ?? $conversation, null);
+        return $this->payload($user, $conversation->fresh(['messages']) ?? $conversation, null);
     }
 
     /**
@@ -332,15 +354,40 @@ class AiAssistantService
             ->update(['status' => AiPendingAction::STATUS_CANCELLED]);
     }
 
+    private function ownedConversation(User $user, string $conversationId): AiConversation
+    {
+        return AiConversation::query()
+            ->where('id', $conversationId)
+            ->where('user_id', $user->id)
+            ->where('account_id', $user->account_id)
+            ->firstOrFail();
+    }
+
     /**
      * @return array<string, mixed>
      */
-    private function payload(AiConversation $conversation, ?AiPendingAction $pending): array
+    private function emptyPayload(User $user): array
+    {
+        return [
+            'configured' => $this->gemini->isConfigured(),
+            'conversations' => $this->conversationList($user),
+            'conversation_id' => null,
+            'messages' => [],
+            'pending_action' => null,
+            'usage' => $this->usagePayload(null),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function payload(User $user, AiConversation $conversation, ?AiPendingAction $pending): array
     {
         $conversation->loadMissing('messages');
 
         return [
             'configured' => $this->gemini->isConfigured(),
+            'conversations' => $this->conversationList($user),
             'conversation_id' => $conversation->id,
             'messages' => AiMessage::query()
                 ->where('ai_conversation_id', $conversation->id)
@@ -350,12 +397,74 @@ class AiAssistantService
                     'id' => $message->id,
                     'role' => $message->role,
                     'body' => $message->body,
+                    'body_html' => $message->role === 'assistant' ? $this->markdown->toHtml($message->body) : null,
                 ])->values()->all(),
             'pending_action' => $pending ? [
                 'id' => $pending->id,
                 'summaries' => $pending->summaries,
             ] : null,
+            'usage' => $this->usagePayload($conversation),
         ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function conversationList(User $user): array
+    {
+        return AiConversation::query()
+            ->where('user_id', $user->id)
+            ->where('account_id', $user->account_id)
+            ->latest('updated_at')
+            ->get(['id', 'title', 'updated_at'])
+            ->map(fn (AiConversation $conversation) => [
+                'id' => $conversation->id,
+                'title' => $conversation->title,
+                'updated_at' => optional($conversation->updated_at)->toIso8601String(),
+            ])->values()->all();
+    }
+
+    /**
+     * @param  array{prompt_token_count: int, candidates_token_count: int, thoughts_token_count: int, total_token_count: int}|null  $usage
+     */
+    private function applyUsage(AiConversation $conversation, ?array $usage): void
+    {
+        if ($usage === null) {
+            return;
+        }
+
+        $conversation->prompt_token_count = $usage['prompt_token_count'];
+        $conversation->candidates_token_count = $usage['candidates_token_count'];
+        $conversation->thoughts_token_count = $usage['thoughts_token_count'];
+        $conversation->total_token_count = $usage['total_token_count'];
+    }
+
+    /**
+     * @return array{used: int, limit: int, remaining: int, remaining_percent: int}
+     */
+    private function usagePayload(?AiConversation $conversation): array
+    {
+        $limit = (int) config('services.gemini.context_window', 1048576);
+        $used = $conversation ? (int) $conversation->total_token_count : 0;
+        $remaining = max(0, $limit - $used);
+        $percent = $limit > 0 ? (int) round(($remaining / $limit) * 100) : 100;
+
+        return [
+            'used' => $used,
+            'limit' => $limit,
+            'remaining' => $remaining,
+            'remaining_percent' => $percent,
+        ];
+    }
+
+    private function titleFrom(string $message): string
+    {
+        $line = trim((string) preg_replace('/\s+/u', ' ', $message));
+        if (mb_strlen($line) <= 60) {
+            return $line;
+        }
+
+        return rtrim(mb_substr($line, 0, 57)).'...';
     }
 
     private function systemInstruction(User $user): string

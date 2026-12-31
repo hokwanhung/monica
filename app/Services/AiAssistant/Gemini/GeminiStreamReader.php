@@ -14,6 +14,11 @@ class GeminiStreamReader
     private ?string $role = 'model';
 
     /**
+     * @var array<string, mixed>|null
+     */
+    private ?array $usageMetadata = null;
+
+    /**
      * @var callable(string): void|null
      */
     private $onText;
@@ -50,7 +55,7 @@ class GeminiStreamReader
      */
     public function response(): array
     {
-        return [
+        $response = [
             'candidates' => [
                 [
                     'content' => [
@@ -60,6 +65,12 @@ class GeminiStreamReader
                 ],
             ],
         ];
+
+        if (is_array($this->usageMetadata)) {
+            $response['usageMetadata'] = $this->usageMetadata;
+        }
+
+        return $response;
     }
 
     private function consumeLine(string $line): void
@@ -76,6 +87,11 @@ class GeminiStreamReader
         $json = json_decode($payload, true);
         if (! is_array($json)) {
             return;
+        }
+
+        $usage = $json['usageMetadata'] ?? null;
+        if (is_array($usage)) {
+            $this->usageMetadata = $usage;
         }
 
         $content = $json['candidates'][0]['content'] ?? null;

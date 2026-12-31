@@ -6,7 +6,7 @@ class GeminiResponseParser
 {
     /**
      * @param  array<string, mixed>  $response
-     * @return array{text: string, functionCalls: array<int, array{name: string, args: array<string, mixed>, id: string|null}>, modelContent: array<string, mixed>|null}
+     * @return array{text: string, functionCalls: array<int, array{name: string, args: array<string, mixed>, id: string|null}>, modelContent: array<string, mixed>|null, usage: array{prompt_token_count: int, candidates_token_count: int, thoughts_token_count: int, total_token_count: int}|null}
      */
     public function parse(array $response): array
     {
@@ -43,6 +43,26 @@ class GeminiResponseParser
             'text' => trim($text),
             'functionCalls' => $functionCalls,
             'modelContent' => is_array($content) ? $content : null,
+            'usage' => $this->usageFrom($response),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $response
+     * @return array{prompt_token_count: int, candidates_token_count: int, thoughts_token_count: int, total_token_count: int}|null
+     */
+    private function usageFrom(array $response): ?array
+    {
+        $meta = $response['usageMetadata'] ?? null;
+        if (! is_array($meta)) {
+            return null;
+        }
+
+        return [
+            'prompt_token_count' => (int) ($meta['promptTokenCount'] ?? 0),
+            'candidates_token_count' => (int) ($meta['candidatesTokenCount'] ?? 0),
+            'thoughts_token_count' => (int) ($meta['thoughtsTokenCount'] ?? 0),
+            'total_token_count' => (int) ($meta['totalTokenCount'] ?? 0),
         ];
     }
 }

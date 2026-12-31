@@ -23,4 +23,15 @@ class GeminiStreamReaderTest extends TestCase
         $this->assertSame('Hello', $reader->response()['candidates'][0]['content']['parts'][1]['text']);
         $this->assertSame(' there', $reader->response()['candidates'][0]['content']['parts'][2]['text']);
     }
+
+    public function test_it_keeps_the_last_usage_metadata()
+    {
+        $reader = new GeminiStreamReader();
+        $reader->push("data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hi\"}]}}]}\n");
+        $reader->push("data: {\"candidates\":[{\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":10,\"candidatesTokenCount\":4,\"thoughtsTokenCount\":2,\"totalTokenCount\":16}}\n\n");
+        $reader->finish();
+
+        $this->assertSame(16, $reader->response()['usageMetadata']['totalTokenCount']);
+        $this->assertSame('Hi', $reader->response()['candidates'][0]['content']['parts'][0]['text']);
+    }
 }

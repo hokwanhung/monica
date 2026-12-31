@@ -6,6 +6,7 @@ use App\Helpers\AccountHelper;
 use App\Http\Controllers\Controller;
 use App\Services\AiAssistant\AiAssistantService;
 use App\Services\AiAssistant\GeminiApiKey;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,11 @@ class AiAssistantController extends Controller
             ->with('status', trans('settings.ai_assistant_saved'));
     }
 
+    public function workspace(): View
+    {
+        return view('assistant.index');
+    }
+
     public function history(): JsonResponse
     {
         return response()->json([
@@ -63,18 +69,35 @@ class AiAssistantController extends Controller
         ]);
     }
 
+    public function store(): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->assistant->createConversation(auth()->user()),
+        ]);
+    }
+
+    public function show(string $conversation): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->assistant->show(auth()->user(), $conversation),
+        ]);
+    }
+
     public function chat(Request $request): JsonResponse|StreamedResponse
     {
         $validated = $request->validate([
+            'conversation_id' => 'required|uuid',
             'message' => 'required|string|max:8000',
         ]);
 
         if ($this->wantsStream($request)) {
-            return $this->streamChat($validated['message']);
+            return $this->streamChat($validated['conversation_id'], $validated['message']);
         }
 
         try {
-            $data = $this->assistant->chat(auth()->user(), $validated['message']);
+            $data = $this->assistant->chat(auth()->user(), $validated['conversation_id'], $validated['message']);
+        } catch (ModelNotFoundException $exception) {
+            abort(404);
         } catch (RuntimeException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),
@@ -94,18 +117,20 @@ class AiAssistantController extends Controller
             || str_contains((string) $request->header('Accept'), 'text/event-stream');
     }
 
-    private function streamChat(string $message): StreamedResponse
+    private function streamChat(string $conversationId, string $message): StreamedResponse
     {
         $user = auth()->user();
 
-        return response()->stream(function () use ($user, $message) {
+        return response()->stream(function () use ($user, $conversationId, $message) {
             ignore_user_abort(true);
             $this->prepareStream();
 
             try {
-                $this->assistant->chat($user, $message, function (string $event, array $data) {
+                $this->assistant->chat($user, $conversationId, $message, function (string $event, array $data) {
                     $this->emitStreamEvent($event, $data);
                 });
+            } catch (ModelNotFoundException $exception) {
+                $this->emitStreamEvent('error', ['message' => trans('app.ai_assistant_failed')]);
             } catch (RuntimeException $exception) {
                 $this->emitStreamEvent('error', ['message' => $exception->getMessage()]);
             } catch (Throwable $exception) {

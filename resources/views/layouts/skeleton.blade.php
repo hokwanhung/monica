@@ -39,9 +39,9 @@
       ]); !!}
     </script>
   </head>
-  <body data-account-id="{{ auth()->user()->account_id }}" class="bg-gray-monica min-vh-100 flex flex-column">
+  <body data-account-id="{{ auth()->user()->account_id }}" class="bg-gray-monica min-vh-100 flex flex-column{{ Route::currentRouteName() == 'assistant.index' ? ' monica-ai-workspace-page' : '' }}">
 
-    <div id="app" class="flex-grow-1">
+    <div id="app" class="{{ Route::currentRouteName() == 'assistant.index' ? '' : 'flex-grow-1' }}">
       @if (Route::currentRouteName() != 'settings.subscriptions.confirm')
         @include('partials.header')
         @include('partials.subscription')
@@ -49,7 +49,9 @@
       @yield('content')
     </div>
 
-    @if (Route::currentRouteName() != 'settings.subscriptions.confirm')
+    @yield('after-app')
+
+    @if (Route::currentRouteName() != 'settings.subscriptions.confirm' && Route::currentRouteName() != 'assistant.index')
       @include('partials.footer')
       @include('partials.ai-assistant')
     @endif

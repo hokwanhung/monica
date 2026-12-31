@@ -66,11 +66,12 @@ class FakeGeminiClient implements GeminiClientInterface
 
     /**
      * @param  array<int, array<string, mixed>>  $parts
+     * @param  array<string, int>  $usageMetadata
      * @return array<string, mixed>
      */
-    public static function modelParts(array $parts): array
+    public static function modelParts(array $parts, array $usageMetadata = []): array
     {
-        return [
+        $response = [
             'candidates' => [
                 [
                     'content' => [
@@ -80,5 +81,11 @@ class FakeGeminiClient implements GeminiClientInterface
                 ],
             ],
         ];
+
+        if ($usageMetadata !== []) {
+            $response['usageMetadata'] = $usageMetadata;
+        }
+
+        return $response;
     }
 }

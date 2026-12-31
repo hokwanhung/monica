@@ -65,6 +65,11 @@ return [
     'ai_assistant_failed' => 'The assistant could not complete that request.',
     'ai_assistant_thinking' => 'Thinking…',
     'ai_assistant_working' => 'Checking your records…',
+    'ai_assistant_new_conversation' => 'New conversation',
+    'ai_assistant_expand' => 'Expand',
+    'ai_assistant_remaining_context' => ':percent% left',
+    'ai_assistant_remaining_context_title' => ':used / :limit tokens',
+    'ai_assistant_empty_list' => 'No conversations yet',
 
     'main_nav_cta' => 'Add people',
     'main_nav_dashboard' => 'Dashboard',
