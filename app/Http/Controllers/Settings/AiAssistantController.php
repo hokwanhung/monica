@@ -83,19 +83,52 @@ class AiAssistantController extends Controller
         ]);
     }
 
+    public function updateTitle(Request $request, string $conversation): JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:60',
+        ]);
+
+        try {
+            $data = $this->assistant->rename(auth()->user(), $conversation, $validated['title']);
+        } catch (ModelNotFoundException $exception) {
+            abort(404);
+        } catch (RuntimeException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 422);
+        }
+
+        return response()->json(['data' => $data]);
+    }
+
+    public function destroy(string $conversation): JsonResponse
+    {
+        try {
+            $data = $this->assistant->deleteConversation(auth()->user(), $conversation);
+        } catch (ModelNotFoundException $exception) {
+            abort(404);
+        }
+
+        return response()->json(['data' => $data]);
+    }
+
     public function chat(Request $request): JsonResponse|StreamedResponse
     {
         $validated = $request->validate([
             'conversation_id' => 'required|uuid',
             'message' => 'required|string|max:8000',
+            'message_id' => 'nullable|integer',
         ]);
 
+        $messageId = isset($validated['message_id']) ? (int) $validated['message_id'] : null;
+
         if ($this->wantsStream($request)) {
-            return $this->streamChat($validated['conversation_id'], $validated['message']);
+            return $this->streamChat($validated['conversation_id'], $validated['message'], $messageId);
         }
 
         try {
-            $data = $this->assistant->chat(auth()->user(), $validated['conversation_id'], $validated['message']);
+            $data = $this->assistant->chat(auth()->user(), $validated['conversation_id'], $validated['message'], null, $messageId);
         } catch (ModelNotFoundException $exception) {
             abort(404);
         } catch (RuntimeException $exception) {
@@ -117,18 +150,18 @@ class AiAssistantController extends Controller
             || str_contains((string) $request->header('Accept'), 'text/event-stream');
     }
 
-    private function streamChat(string $conversationId, string $message): StreamedResponse
+    private function streamChat(string $conversationId, string $message, ?int $messageId = null): StreamedResponse
     {
         $user = auth()->user();
 
-        return response()->stream(function () use ($user, $conversationId, $message) {
+        return response()->stream(function () use ($user, $conversationId, $message, $messageId) {
             ignore_user_abort(true);
             $this->prepareStream();
 
             try {
                 $this->assistant->chat($user, $conversationId, $message, function (string $event, array $data) {
                     $this->emitStreamEvent($event, $data);
-                });
+                }, $messageId);
             } catch (ModelNotFoundException $exception) {
                 $this->emitStreamEvent('error', ['message' => trans('app.ai_assistant_failed')]);
             } catch (RuntimeException $exception) {

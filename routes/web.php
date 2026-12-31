@@ -311,6 +311,8 @@ Route::middleware(['auth', 'verified', 'mfa'])->group(function () {
             Route::post('/settings/ai/confirm', 'Settings\\AiAssistantController@confirm')->name('confirm');
             Route::post('/settings/ai/cancel', 'Settings\\AiAssistantController@cancel')->name('cancel');
             Route::get('/settings/ai/{conversation}', 'Settings\\AiAssistantController@show')->name('show');
+            Route::patch('/settings/ai/{conversation}', 'Settings\\AiAssistantController@updateTitle')->name('update');
+            Route::delete('/settings/ai/{conversation}', 'Settings\\AiAssistantController@destroy')->name('destroy');
         });
 
         Route::post('/settings/updateDefaultProfileView', 'SettingsController@updateDefaultProfileView');

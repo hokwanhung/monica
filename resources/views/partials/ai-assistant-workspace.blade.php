@@ -8,6 +8,8 @@
      data-history-url="{{ route('settings.ai.history') }}"
      data-store-url="{{ route('settings.ai.store') }}"
      data-show-url="{{ route('settings.ai.show', ['conversation' => '__ID__']) }}"
+     data-update-url="{{ route('settings.ai.update', ['conversation' => '__ID__']) }}"
+     data-delete-url="{{ route('settings.ai.destroy', ['conversation' => '__ID__']) }}"
      data-chat-url="{{ route('settings.ai.chat') }}"
      data-confirm-url="{{ route('settings.ai.confirm') }}"
      data-cancel-url="{{ route('settings.ai.cancel') }}"
@@ -66,11 +68,19 @@
   .monica-ai-new { margin: 12px; padding: 8px 10px; border: 1px solid #c5d4e0; border-radius: 4px; background: #fff; color: #325776; cursor: pointer; font-weight: 600; }
   .monica-ai-new:disabled { opacity: 0.45; cursor: default; }
   .monica-ai-conversations { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
-  .monica-ai-conversation { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 6px; cursor: pointer; color: #363636; }
+  .monica-ai-conversation { display: flex; align-items: flex-start; gap: 4px; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 6px 8px 10px; border-radius: 6px; cursor: pointer; color: #363636; }
   .monica-ai-conversation:hover { background: #eef3f7; }
   .monica-ai-conversation.active { background: #e4edf4; }
+  .monica-ai-conversation-body { flex: 1; min-width: 0; }
   .monica-ai-conversation-title { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .monica-ai-conversation-meta { display: block; font-size: 11px; color: #6c757d; margin-top: 2px; }
+  .monica-ai-conversation-title-input { width: 100%; box-sizing: border-box; font-size: 13px; font-weight: 600; padding: 2px 4px; border: 1px solid #c5d4e0; border-radius: 3px; }
+  .monica-ai-conversation-actions { display: flex; flex-shrink: 0; gap: 2px; opacity: 0.55; }
+  .monica-ai-page .monica-ai-conversation-actions { opacity: 0; }
+  .monica-ai-conversation:hover .monica-ai-conversation-actions, .monica-ai-conversation.active .monica-ai-conversation-actions, .monica-ai-overlay .monica-ai-conversation-actions { opacity: 1; }
+  .monica-ai-icon-btn { border: 0; background: transparent; color: #5b6b78; cursor: pointer; padding: 2px; line-height: 0; border-radius: 3px; }
+  .monica-ai-icon-btn:hover { background: #dce6ee; color: #325776; }
+  .monica-ai-icon-btn svg { display: block; width: 14px; height: 14px; }
   .monica-ai-empty-list { padding: 8px 10px; color: #6c757d; font-size: 13px; }
   .monica-ai-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .monica-ai-header { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; padding: 12px 16px; background: #325776; color: #fff; }
@@ -80,9 +90,18 @@
   .monica-ai-header button, .monica-ai-expand { border: 0; background: transparent; color: #fff; font-size: 14px; cursor: pointer; text-decoration: none; }
   .monica-ai-header button { font-size: 22px; }
   .monica-ai-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; color: #363636; }
-  .monica-ai-message { margin-bottom: 10px; padding: 8px 10px; border-radius: 8px; }
-  .monica-ai-message.user { margin-left: 32px; background: #325776; color: #fff; white-space: pre-wrap; }
-  .monica-ai-message.assistant { margin-right: 32px; background: #f5f5f5; color: #363636; white-space: pre-wrap; }
+  .monica-ai-turn { margin-bottom: 10px; }
+  .monica-ai-turn.user { margin-left: 32px; }
+  .monica-ai-turn.assistant { margin-right: 32px; }
+  .monica-ai-message { margin-bottom: 0; padding: 8px 10px; border-radius: 8px; }
+  .monica-ai-message.user { background: #325776; color: #fff; white-space: pre-wrap; }
+  .monica-ai-message.assistant { background: #f5f5f5; color: #363636; white-space: pre-wrap; }
+  .monica-ai-message-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+  .monica-ai-edit-box { margin-left: 32px; }
+  .monica-ai-edit-box textarea { width: 100%; box-sizing: border-box; min-height: 72px; padding: 8px 10px; border: 1px solid #c5d4e0; border-radius: 8px; }
+  .monica-ai-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .monica-ai-edit-actions button { background: #325776; color: #fff; border: 0; border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+  .monica-ai-edit-actions .cancel { background: #fff; color: #363636; border: 1px solid #dbdbdb; }
   .monica-ai-message.assistant.markdown { white-space: normal; }
   .monica-ai-message.assistant.markdown p { margin: 0 0 0.6em; }
   .monica-ai-message.assistant.markdown p:last-child { margin-bottom: 0; }
@@ -142,6 +161,16 @@
     var remainingTitleTemplate = {!! json_encode(trans('app.ai_assistant_remaining_context_title')) !!};
     var failedText = {!! json_encode(trans('app.ai_assistant_failed')) !!};
     var notConfiguredText = {!! json_encode(trans('app.ai_assistant_not_configured')) !!};
+    var renameText = {!! json_encode(trans('app.ai_assistant_rename')) !!};
+    var deleteText = {!! json_encode(trans('app.ai_assistant_delete')) !!};
+    var deleteConfirmText = {!! json_encode(trans('app.ai_assistant_delete_confirm')) !!};
+    var editText = {!! json_encode(trans('app.ai_assistant_edit')) !!};
+    var editConfirmText = {!! json_encode(trans('app.ai_assistant_edit_confirm')) !!};
+    var cancelText = {!! json_encode(trans('app.cancel')) !!};
+    var renamingId = null;
+    var editingMessageId = null;
+    var editIconSvg = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M11.7 1.3a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4L6.4 12.6 3 13.5l.9-3.4L11.7 1.3zM3 14h10v1H3v-1z"/></svg>';
+    var deleteIconSvg = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 1h4l1 1h3v1H2V2h3l1-1zm-2 4h8l-.7 9H4.7L4 5zm2 1v7h1V6H6zm3 0v7h1V6H9z"/></svg>';
 
     function setError(message) {
       errorEl.hidden = !message;
@@ -150,8 +179,12 @@
 
     function setBusy(value) {
       busy = value;
-      draftEl.disabled = busy || !configured || !!pendingAction;
+      draftEl.disabled = busy || !configured || !!pendingAction || !!editingMessageId;
       if (sendBtn) sendBtn.disabled = draftEl.disabled;
+      var editButtons = messagesEl.querySelectorAll('.monica-ai-message-edit');
+      for (var i = 0; i < editButtons.length; i++) {
+        editButtons[i].disabled = busy;
+      }
     }
 
     function updateExpandHref() {
@@ -173,6 +206,10 @@
         .replace(':limit', Number(limit).toLocaleString());
     }
 
+    function conversationUrl(template, id) {
+      return template.replace('__ID__', encodeURIComponent(id));
+    }
+
     function renderSidebar() {
       listEl.innerHTML = '';
       if (!conversations.length) {
@@ -183,24 +220,76 @@
         return;
       }
       conversations.forEach(function (item) {
-        var button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'monica-ai-conversation' + (item.id === conversationId ? ' active' : '');
-        button.setAttribute('data-id', item.id);
-        var title = document.createElement('span');
-        title.className = 'monica-ai-conversation-title';
-        title.textContent = item.title || untitledText;
+        var row = document.createElement('div');
+        row.className = 'monica-ai-conversation' + (item.id === conversationId ? ' active' : '');
+        row.setAttribute('data-id', item.id);
+        row.onclick = function () { loadConversation(item.id); };
+        var body = document.createElement('div');
+        body.className = 'monica-ai-conversation-body';
+        if (renamingId === item.id) {
+          var input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'monica-ai-conversation-title-input';
+          input.value = item.title || untitledText;
+          input.maxLength = 60;
+          input.onclick = function (event) { event.stopPropagation(); };
+          input.onkeydown = function (event) {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              saveRename(item.id, input.value);
+            }
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              renamingId = null;
+              renderSidebar();
+            }
+          };
+          input.onblur = function () { saveRename(item.id, input.value); };
+          body.appendChild(input);
+          setTimeout(function () { input.focus(); input.select(); }, 0);
+        } else {
+          var title = document.createElement('span');
+          title.className = 'monica-ai-conversation-title';
+          title.textContent = item.title || untitledText;
+          body.appendChild(title);
+        }
         var meta = document.createElement('span');
         meta.className = 'monica-ai-conversation-meta';
         meta.textContent = item.updated_at ? new Date(item.updated_at).toLocaleString() : '';
-        button.appendChild(title);
-        button.appendChild(meta);
-        button.onclick = function () { loadConversation(item.id); };
-        listEl.appendChild(button);
+        body.appendChild(meta);
+        var actions = document.createElement('span');
+        actions.className = 'monica-ai-conversation-actions';
+        var renameBtn = document.createElement('button');
+        renameBtn.type = 'button';
+        renameBtn.className = 'monica-ai-icon-btn';
+        renameBtn.setAttribute('aria-label', renameText);
+        renameBtn.innerHTML = editIconSvg;
+        renameBtn.onclick = function (event) {
+          event.stopPropagation();
+          renamingId = item.id;
+          renderSidebar();
+        };
+        var deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'monica-ai-icon-btn';
+        deleteBtn.setAttribute('aria-label', deleteText);
+        deleteBtn.innerHTML = deleteIconSvg;
+        deleteBtn.onclick = function (event) {
+          event.stopPropagation();
+          deleteConversation(item.id);
+        };
+        actions.appendChild(renameBtn);
+        actions.appendChild(deleteBtn);
+        row.appendChild(body);
+        row.appendChild(actions);
+        listEl.appendChild(row);
       });
     }
 
-    function appendMessage(role, body, pending, html) {
+    function appendMessage(role, body, pending, html, messageId) {
+      var turn = document.createElement('div');
+      turn.className = 'monica-ai-turn ' + role;
+      if (messageId) turn.setAttribute('data-id', String(messageId));
       var item = document.createElement('div');
       item.className = 'monica-ai-message ' + role + (pending ? ' pending' : '');
       if (role === 'assistant' && html) {
@@ -209,9 +298,87 @@
       } else {
         item.textContent = body;
       }
-      messagesEl.appendChild(item);
+      turn.appendChild(item);
+      if (role === 'user' && messageId && !pending) {
+        var actions = document.createElement('div');
+        actions.className = 'monica-ai-message-actions';
+        var editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'monica-ai-icon-btn monica-ai-message-edit';
+        editBtn.setAttribute('aria-label', editText);
+        editBtn.innerHTML = editIconSvg;
+        editBtn.disabled = busy;
+        editBtn.onclick = function () { startEditMessage(turn, messageId, body); };
+        actions.appendChild(editBtn);
+        turn.appendChild(actions);
+      }
+      messagesEl.appendChild(turn);
       messagesEl.scrollTop = messagesEl.scrollHeight;
       return item;
+    }
+
+    function startEditMessage(turn, messageId, body) {
+      if (busy || !configured) return;
+      editingMessageId = messageId;
+      setBusy(false);
+      turn.innerHTML = '';
+      turn.className = 'monica-ai-turn user';
+      turn.setAttribute('data-id', String(messageId));
+      var box = document.createElement('div');
+      box.className = 'monica-ai-edit-box';
+      var textarea = document.createElement('textarea');
+      textarea.value = body;
+      textarea.rows = 3;
+      var actions = document.createElement('div');
+      actions.className = 'monica-ai-edit-actions';
+      var cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'cancel';
+      cancelBtn.textContent = cancelText;
+      var confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.textContent = editConfirmText;
+      function submitEdit() {
+        var next = textarea.value.trim();
+        if (!next) return;
+        editingMessageId = null;
+        pendingEl.hidden = true;
+        pendingEl.innerHTML = '';
+        pendingAction = null;
+        truncateAfter(turn);
+        var bubble = document.createElement('div');
+        bubble.className = 'monica-ai-message user';
+        bubble.textContent = next;
+        turn.innerHTML = '';
+        turn.appendChild(bubble);
+        streamChat(next, messageId);
+      }
+      cancelBtn.onclick = function () {
+        editingMessageId = null;
+        loaded = false;
+        loadConversation(conversationId);
+      };
+      confirmBtn.onclick = submitEdit;
+      textarea.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+        event.preventDefault();
+        submitEdit();
+      });
+      actions.appendChild(cancelBtn);
+      actions.appendChild(confirmBtn);
+      box.appendChild(textarea);
+      box.appendChild(actions);
+      turn.appendChild(box);
+      textarea.focus();
+    }
+
+    function truncateAfter(turn) {
+      var next = turn.nextSibling;
+      while (next) {
+        var remove = next;
+        next = next.nextSibling;
+        messagesEl.removeChild(remove);
+      }
     }
 
     function updateNewButton() {
@@ -227,7 +394,7 @@
         appendMessage('assistant', greetingText, false, null);
       } else {
         messages.forEach(function (message) {
-          appendMessage(message.role, message.body, false, message.role === 'assistant' ? message.body_html : null);
+          appendMessage(message.role, message.body, false, message.role === 'assistant' ? message.body_html : null, message.id);
         });
       }
       if (!configured) {
@@ -358,6 +525,37 @@
       });
     }
 
+    function saveRename(id, value) {
+      if (renamingId !== id) return;
+      var title = (value || '').trim();
+      renamingId = null;
+      if (!title) {
+        renderSidebar();
+        return;
+      }
+      request(conversationUrl(root.getAttribute('data-update-url'), id), {
+        method: 'PATCH',
+        body: JSON.stringify({ title: title })
+      }).then(function (body) {
+        render(body.data || {});
+      }).catch(function (error) {
+        setError(error.message);
+        renderSidebar();
+      });
+    }
+
+    function deleteConversation(id) {
+      if (!window.confirm(deleteConfirmText)) return;
+      request(conversationUrl(root.getAttribute('data-delete-url'), id), { method: 'DELETE' }).then(function (body) {
+        loaded = true;
+        renamingId = null;
+        editingMessageId = null;
+        render(body.data || {});
+      }).catch(function (error) {
+        setError(error.message);
+      });
+    }
+
     function createConversation() {
       if (currentIsBlank) return Promise.resolve();
       setBusy(true);
@@ -397,14 +595,16 @@
       });
     }
 
-    function streamChat(message) {
+    function streamChat(message, messageId) {
       setBusy(true);
-      appendMessage('user', message, false);
+      if (!messageId) appendMessage('user', message, false);
       var assistantEl = appendMessage('assistant', thinkingText, true);
       var streamed = '';
 
       return ensureConversation().then(function (id) {
         if (!id) throw new Error(failedText);
+        var payload = { conversation_id: id, message: message, stream: true };
+        if (messageId) payload.message_id = messageId;
         return fetch(root.getAttribute('data-chat-url'), {
           method: 'POST',
           headers: {
@@ -414,7 +614,7 @@
             'X-Requested-With': 'XMLHttpRequest'
           },
           credentials: 'same-origin',
-          body: JSON.stringify({ conversation_id: id, message: message, stream: true })
+          body: JSON.stringify(payload)
         });
       }).then(function (response) {
         var type = response.headers.get('content-type') || '';

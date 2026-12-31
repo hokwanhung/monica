@@ -87,7 +87,35 @@ class AiAssistantService
     /**
      * @return array<string, mixed>
      */
-    public function chat(User $user, string $conversationId, string $message, ?callable $emit = null): array
+    public function rename(User $user, string $conversationId, string $title): array
+    {
+        $conversation = $this->ownedConversation($user, $conversationId);
+        $title = trim($title);
+        if ($title === '') {
+            throw new RuntimeException('The conversation name cannot be empty.');
+        }
+
+        $conversation->title = $this->titleFrom($title);
+        $conversation->save();
+
+        return $this->payload($user, $conversation, $this->pendingFor($conversation));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function deleteConversation(User $user, string $conversationId): array
+    {
+        $conversation = $this->ownedConversation($user, $conversationId);
+        $conversation->delete();
+
+        return $this->history($user);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function chat(User $user, string $conversationId, string $message, ?callable $emit = null, ?int $messageId = null): array
     {
         if (! $this->gemini->isConfigured()) {
             throw new RuntimeException('The assistant is not configured.');
@@ -95,11 +123,15 @@ class AiAssistantService
 
         $conversation = $this->ownedConversation($user, $conversationId);
 
-        AiMessage::query()->create([
-            'ai_conversation_id' => $conversation->id,
-            'role' => 'user',
-            'body' => $message,
-        ]);
+        if ($messageId) {
+            $this->replaceUserMessage($conversation, $messageId, $message);
+        } else {
+            AiMessage::query()->create([
+                'ai_conversation_id' => $conversation->id,
+                'role' => 'user',
+                'body' => $message,
+            ]);
+        }
 
         if (! filled($conversation->title)) {
             $conversation->title = $this->titleFrom($message);
@@ -352,6 +384,52 @@ class AiAssistantService
         $conversation->pendingActions()
             ->where('status', AiPendingAction::STATUS_PENDING)
             ->update(['status' => AiPendingAction::STATUS_CANCELLED]);
+    }
+
+    private function replaceUserMessage(AiConversation $conversation, int $messageId, string $message): void
+    {
+        $edited = AiMessage::query()
+            ->where('id', $messageId)
+            ->where('ai_conversation_id', $conversation->id)
+            ->firstOrFail();
+
+        if ($edited->role !== 'user') {
+            throw new RuntimeException('Only user messages can be edited.');
+        }
+
+        AiMessage::query()
+            ->where('ai_conversation_id', $conversation->id)
+            ->where('id', '>', $edited->id)
+            ->delete();
+
+        $edited->body = $message;
+        $edited->save();
+
+        $this->cancelPending($conversation);
+        $conversation->gemini_contents = $this->contentsFromMessages($conversation, $edited->id);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function contentsFromMessages(AiConversation $conversation, int $excludeMessageId): array
+    {
+        $contents = [];
+        AiMessage::query()
+            ->where('ai_conversation_id', $conversation->id)
+            ->where('id', '!=', $excludeMessageId)
+            ->orderBy('id')
+            ->get()
+            ->each(function (AiMessage $row) use (&$contents) {
+                $contents[] = [
+                    'role' => $row->role === 'assistant' ? 'model' : 'user',
+                    'parts' => [
+                        ['text' => $row->body],
+                    ],
+                ];
+            });
+
+        return $contents;
     }
 
     private function ownedConversation(User $user, string $conversationId): AiConversation

@@ -70,6 +70,11 @@ return [
     'ai_assistant_remaining_context' => ':percent% left',
     'ai_assistant_remaining_context_title' => ':used / :limit tokens',
     'ai_assistant_empty_list' => 'No conversations yet',
+    'ai_assistant_rename' => 'Rename',
+    'ai_assistant_delete' => 'Delete',
+    'ai_assistant_delete_confirm' => 'Delete this conversation?',
+    'ai_assistant_edit' => 'Edit',
+    'ai_assistant_edit_confirm' => 'Confirm',
 
     'main_nav_cta' => 'Add people',
     'main_nav_dashboard' => 'Dashboard',

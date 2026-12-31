@@ -272,6 +272,148 @@ class AiAssistantControllerTest extends FeatureTestCase
         $this->assertStringContainsString('event: done', $stream);
     }
 
+    public function test_it_renames_a_conversation()
+    {
+        $this->signIn();
+        $conversationId = $this->postJson(route('settings.ai.store'))->json('data.conversation_id');
+
+        $this->patchJson(route('settings.ai.update', ['conversation' => $conversationId]), [
+            'title' => 'Weekend plans',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.conversations.0.title', 'Weekend plans');
+
+        $this->assertDatabaseHas('ai_conversations', [
+            'id' => $conversationId,
+            'title' => 'Weekend plans',
+        ]);
+    }
+
+    public function test_it_deletes_a_conversation_and_returns_remaining_history()
+    {
+        $user = $this->signIn();
+        $keep = AiConversation::query()->create([
+            'account_id' => $user->account_id,
+            'user_id' => $user->id,
+            'title' => 'Keep me',
+            'gemini_contents' => [],
+        ]);
+        AiMessage::query()->create([
+            'ai_conversation_id' => $keep->id,
+            'role' => 'user',
+            'body' => 'Still here',
+        ]);
+        $remove = AiConversation::query()->create([
+            'account_id' => $user->account_id,
+            'user_id' => $user->id,
+            'title' => 'Remove me',
+            'gemini_contents' => [],
+        ]);
+        AiMessage::query()->create([
+            'ai_conversation_id' => $remove->id,
+            'role' => 'user',
+            'body' => 'Gone soon',
+        ]);
+
+        $this->deleteJson(route('settings.ai.destroy', ['conversation' => $remove->id]))
+            ->assertOk()
+            ->assertJsonPath('data.conversation_id', $keep->id)
+            ->assertJsonCount(1, 'data.conversations');
+
+        $this->assertDatabaseMissing('ai_conversations', ['id' => $remove->id]);
+        $this->assertDatabaseMissing('ai_messages', ['ai_conversation_id' => $remove->id]);
+    }
+
+    public function test_editing_a_user_message_truncates_later_turns_and_replies()
+    {
+        $this->signIn();
+        $this->fakeGemini([
+            FakeGeminiClient::modelParts([
+                ['text' => 'First reply'],
+            ]),
+            FakeGeminiClient::modelParts([
+                ['text' => 'Second reply'],
+            ]),
+            FakeGeminiClient::modelParts([
+                ['text' => 'Regenerated reply'],
+            ]),
+        ]);
+
+        $conversationId = $this->postJson(route('settings.ai.store'))->json('data.conversation_id');
+        $first = $this->postJson(route('settings.ai.chat'), [
+            'conversation_id' => $conversationId,
+            'message' => 'First question',
+        ])->assertOk();
+        $this->postJson(route('settings.ai.chat'), [
+            'conversation_id' => $conversationId,
+            'message' => 'Second question',
+        ])->assertOk();
+
+        $messageId = $first->json('data.messages.0.id');
+
+        $response = $this->postJson(route('settings.ai.chat'), [
+            'conversation_id' => $conversationId,
+            'message' => 'Edited first question',
+            'message_id' => $messageId,
+        ])->assertOk();
+
+        $this->assertSame('Edited first question', $response->json('data.messages.0.body'));
+        $this->assertSame('Regenerated reply', $response->json('data.messages.1.body'));
+        $this->assertCount(2, $response->json('data.messages'));
+        $this->assertDatabaseMissing('ai_messages', ['body' => 'Second question']);
+        $this->assertDatabaseMissing('ai_messages', ['body' => 'First reply']);
+    }
+
+    public function test_editing_an_assistant_message_is_rejected()
+    {
+        $this->signIn();
+        $this->fakeGemini([
+            FakeGeminiClient::modelParts([
+                ['text' => 'Hello'],
+            ]),
+        ]);
+
+        $conversationId = $this->postJson(route('settings.ai.store'))->json('data.conversation_id');
+        $assistantId = $this->postJson(route('settings.ai.chat'), [
+            'conversation_id' => $conversationId,
+            'message' => 'Hi',
+        ])->json('data.messages.1.id');
+
+        $this->postJson(route('settings.ai.chat'), [
+            'conversation_id' => $conversationId,
+            'message' => 'Nope',
+            'message_id' => $assistantId,
+        ])->assertStatus(422);
+    }
+
+    public function test_editing_a_foreign_message_is_not_found()
+    {
+        $user = $this->signIn();
+        $this->fakeGemini([
+            FakeGeminiClient::modelParts([
+                ['text' => 'Hello'],
+            ]),
+        ]);
+        $conversationId = $this->postJson(route('settings.ai.store'))->json('data.conversation_id');
+        $other = AiConversation::query()->create([
+            'account_id' => $user->account_id,
+            'user_id' => $user->id,
+            'title' => 'Other',
+            'gemini_contents' => [],
+        ]);
+        $foreign = AiMessage::query()->create([
+            'ai_conversation_id' => $other->id,
+            'role' => 'user',
+            'body' => 'Not yours in this thread',
+        ]);
+
+        $this->postJson(route('settings.ai.chat'), [
+            'conversation_id' => $conversationId,
+            'message' => 'Nope',
+            'message_id' => $foreign->id,
+        ])->assertNotFound();
+    }
+
     public function test_cancel_writes_nothing()
     {
         $user = $this->signIn();
