@@ -28,7 +28,7 @@ class DeskReturn
     }
 
     /**
-     * Only the hosted desk may be a return address.
+     * Only the hosted desk and apps dashboard may be a return address.
      */
     public static function allowed(?string $url): ?string
     {
@@ -43,19 +43,36 @@ class DeskReturn
         if (($parts['scheme'] ?? '') !== 'https') {
             return null;
         }
-        if (($parts['host'] ?? '') !== 'desk.hohorizons.com') {
-            return null;
-        }
         if (isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment']) || isset($parts['port'])) {
             return null;
         }
 
+        $host = $parts['host'] ?? '';
         $path = $parts['path'] ?? '/';
-        if ($path === '' || $path === '/') {
-            return 'https://desk.hohorizons.com/';
+
+        if ($host === 'desk.hohorizons.com') {
+            if ($path === '' || $path === '/') {
+                return 'https://desk.hohorizons.com/';
+            }
+            if ($path === '/jobs' || $path === '/jobs/') {
+                return 'https://desk.hohorizons.com/jobs';
+            }
+
+            return null;
         }
-        if ($path === '/jobs' || $path === '/jobs/') {
-            return 'https://desk.hohorizons.com/jobs';
+
+        if ($host === 'apps.hohorizons.com') {
+            if ($path === '' || $path === '/') {
+                return 'https://apps.hohorizons.com/';
+            }
+            if ($path === '/desk' || $path === '/desk/') {
+                return 'https://apps.hohorizons.com/desk';
+            }
+            if ($path === '/desk/jobs' || $path === '/desk/jobs/') {
+                return 'https://apps.hohorizons.com/desk/jobs';
+            }
+
+            return null;
         }
 
         return null;
